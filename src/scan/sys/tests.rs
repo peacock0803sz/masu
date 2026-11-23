@@ -331,12 +331,15 @@ fn fds_stay_balanced() {
         .env("MASU_FD_CHILD", "1")
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "stdout:\n{}\nstderr:\n{}",
-        String::from_utf8_lossy(&output.stdout),
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let report = format!(
+        "stdout:\n{stdout}\nstderr:\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    assert!(output.status.success(), "{report}");
+    // A filter that matches nothing also exits with success, after running no
+    // test at all.
+    assert!(stdout.contains(" 1 passed;"), "{report}");
 }
 
 #[test]
