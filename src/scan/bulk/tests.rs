@@ -353,6 +353,32 @@ fn keeps_entries_read_before_a_failed_call() {
 }
 
 #[test]
+fn keeps_error_entries_read_before_a_failure() {
+    let denied = || Spec {
+        error: Some(13),
+        name: Some(b"denied".to_vec()),
+        ..Spec::default()
+    };
+    let expected = vec![EntryError {
+        name: Some(b"denied".to_vec()),
+        errno: 13,
+    }];
+
+    let (fill, _) = scripted(vec![Ok(batch(&[denied()])), Err(5)]);
+    let listing = collect(&mut vec![0u8; TEST_BUF], fill);
+    assert_eq!(listing.errors, expected);
+    assert_eq!(listing.failure, Some(Failure::Read(5)));
+
+    let broken = Spec {
+        length: Some(16),
+        ..plain(b"x")
+    };
+    let (listing, _) = read(&[denied(), broken]);
+    assert_eq!(listing.errors, expected);
+    assert_eq!(listing.failure, Some(Failure::Malformed));
+}
+
+#[test]
 fn count_larger_than_the_bytes_is_malformed() {
     let (bytes, _) = batch(&[plain(b"a")]);
     let (fill, _) = scripted(vec![Ok((bytes, 2))]);
