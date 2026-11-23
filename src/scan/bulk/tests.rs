@@ -3,9 +3,10 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use super::*;
-
-const DIR_MNTSTATUS_TRIGGER: u32 = 0x0000_0002;
 use crate::scan::listing::{Entry, EntryError, Failure, Kind, Listing};
+
+/// The automount trigger bit of `sys/attr.h`, which the parser ignores.
+const DIR_MNTSTATUS_TRIGGER: u32 = 0x0000_0002;
 
 /// The buffer size the tests hand to `collect`.
 const TEST_BUF: usize = 4096;

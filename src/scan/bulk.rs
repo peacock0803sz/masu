@@ -19,7 +19,8 @@ const ATTR_FILE_ALLOCSIZE: u32 = 0x0000_0004;
 const ATTR_FILE_DATALENGTH: u32 = 0x0000_0200;
 
 /// The bit of `ATTR_DIR_MOUNTSTATUS` that marks a mount point. The trigger bit
-/// of automounts is left to the scan.
+/// of an automount that is not mounted yet is dropped, so such a directory
+/// reads as no mount point.
 const DIR_MNTSTATUS_MNTPOINT: u32 = 0x0000_0001;
 
 // The values of `enum vtype` in `sys/vnode.h`.
@@ -83,7 +84,9 @@ impl Reader<'_> {
 
 /// Reads the `count` entries that one call left at the start of `buf`.
 ///
-/// Entries before a malformed one stay in `listing`.
+/// Entries before a malformed one stay in `listing`. Everything after it is
+/// dropped, even when only a value is wrong and the length still says where
+/// the next entry starts.
 fn parse_batch(buf: &[u8], count: u32, listing: &mut Listing) -> Result<(), Malformed> {
     let mut offset = 0usize;
     for _ in 0..count {
@@ -222,8 +225,9 @@ fn parse_entry(entry: &[u8], listing: &mut Listing) -> Result<(), Malformed> {
 /// Calls `fill` until it reports the end, and reads what it left in `buf`.
 ///
 /// `fill` writes a response into the buffer and returns how many entries it
-/// holds, 0 at the end, or the errno of a failed call. Nothing calls it again
-/// after the end, a failure or a malformed response.
+/// holds, 0 at the end, or the errno of a failed call. `EINTR` is not a
+/// failure, so the same call is made again. Nothing calls it again after the
+/// end, any other errno or a malformed response.
 pub(crate) fn collect(
     buf: &mut [u8],
     mut fill: impl FnMut(&mut [u8]) -> Result<u32, i32>,
