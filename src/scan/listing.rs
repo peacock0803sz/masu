@@ -26,8 +26,9 @@ pub(crate) struct Listing {
 /// For a directory, `alloc_size` and `logical_size` come from
 /// `ATTR_DIR_ALLOCSIZE` and `ATTR_DIR_DATALENGTH`, and `mount_point` from
 /// `ATTR_DIR_MOUNTSTATUS`. The other values of a mount point are those of the
-/// file system below it, so compare `mount_point` rather than `dev` with the
-/// parent to find where a mount starts.
+/// covered directory on the parent's file system, not of the mounted one, so
+/// compare `mount_point` rather than `dev` with the parent to find where a
+/// mount starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Entry {
     pub(crate) name: Vec<u8>,
