@@ -27,8 +27,11 @@ fn requested_attrs() -> libc::attrlist {
 }
 
 fn last_errno() -> i32 {
+    // A failed call always sets errno, so EIO is only a guard that keeps 0 from
+    // passing for an errno.
     std::io::Error::last_os_error()
         .raw_os_error()
+        .filter(|&errno| errno != 0)
         .unwrap_or(libc::EIO)
 }
 
