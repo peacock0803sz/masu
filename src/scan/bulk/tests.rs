@@ -597,10 +597,53 @@ fn directory(name: &[u8], mount_status: u32) -> Spec {
         objtype: Some(2),
         fileid: Some(11),
         mount_status: Some(mount_status),
-        dir_alloc: Some(0),
+        dir_alloc: Some(4096),
         dir_size: Some(64),
         ..Spec::default()
     }
+}
+
+#[test]
+fn reads_hand_written_directory_entry() {
+    // Written from the layout in getattrlistbulk(2), not from `encode`.
+    let words: [&[u8]; 16] = [
+        &72u32.to_ne_bytes(),
+        &0x8200_000Bu32.to_ne_bytes(),
+        &0u32.to_ne_bytes(),
+        &0x0000_002Cu32.to_ne_bytes(),
+        &0u32.to_ne_bytes(),
+        &0u32.to_ne_bytes(),
+        &44i32.to_ne_bytes(),
+        &2u32.to_ne_bytes(),
+        &7i32.to_ne_bytes(),
+        &2u32.to_ne_bytes(),
+        &11u64.to_ne_bytes(),
+        &1u32.to_ne_bytes(),
+        &4096i64.to_ne_bytes(),
+        &64i64.to_ne_bytes(),
+        b"d\0",
+        &[0, 0],
+    ];
+    let bytes = words.concat();
+    assert_eq!(bytes.len(), 72);
+    assert_eq!(directory(b"d", 1).encode(), bytes);
+
+    let (fill, _) = scripted(vec![Ok((bytes, 1))]);
+    let listing = collect(&mut vec![0u8; TEST_BUF], fill);
+    assert_eq!(
+        listing.entries,
+        vec![Entry {
+            name: b"d".to_vec(),
+            kind: Some(Kind::Dir),
+            dev: Some(7),
+            ino: Some(11),
+            link_count: None,
+            alloc_size: Some(4096),
+            logical_size: Some(64),
+            mount_point: Some(true),
+        }]
+    );
+    assert_eq!(listing.failure, None);
 }
 
 #[test]
@@ -614,7 +657,7 @@ fn directory_attributes_fill_sizes_and_mount_mark() {
             dev: Some(7),
             ino: Some(11),
             link_count: None,
-            alloc_size: Some(0),
+            alloc_size: Some(4096),
             logical_size: Some(64),
             mount_point: Some(true),
         }]
