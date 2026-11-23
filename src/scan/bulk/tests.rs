@@ -380,6 +380,8 @@ fn broken_second_entry_stops_the_read() {
     };
     let common = REQUESTED_COMMON;
     let file = REQUESTED_FILE;
+    // The extra bits are ATTR_CMN_FSID (0x4), ATTR_FILE_TOTALSIZE (0x2) and
+    // ATTR_DIR_LINKCOUNT (0x1) of `sys/attr.h`.
     let broken = [
         (
             "entry shorter than its header",
@@ -407,6 +409,18 @@ fn broken_second_entry_stops_the_read() {
             with_returned([common | 0x4, 0, 0, file, 0]),
         ),
         ("volume attributes", with_returned([common, 1, 0, file, 0])),
+        (
+            "file attribute that was not requested",
+            with_returned([common, 0, 0, file | 0x2, 0]),
+        ),
+        ("fork attributes", with_returned([common, 0, 0, file, 1])),
+        (
+            "directory attribute that was not requested",
+            Spec {
+                returned: Some([common, 0, REQUESTED_DIR | 0x1, 0, 0]),
+                ..directory(b"x", 0)
+            },
+        ),
         (
             "name outside of the entry",
             Spec {
