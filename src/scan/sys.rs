@@ -13,32 +13,16 @@ const ATTR_BIT_MAP_COUNT: u16 = 5;
 /// The size of the buffer that `getattrlistbulk` fills per call.
 pub(crate) const BUF_SIZE: usize = 128 * 1024;
 
-/// The `struct attrlist` of `sys/attr.h`.
-///
-/// libc's version has a private `reserved` field, so it cannot be built with a
-/// struct literal.
-#[repr(C)]
-struct AttrList {
-    bitmapcount: u16,
-    reserved: u16,
-    commonattr: u32,
-    volattr: u32,
-    dirattr: u32,
-    fileattr: u32,
-    forkattr: u32,
-}
-
-impl AttrList {
-    fn requested() -> Self {
-        Self {
-            bitmapcount: ATTR_BIT_MAP_COUNT,
-            reserved: 0,
-            commonattr: REQUESTED_COMMON,
-            volattr: 0,
-            dirattr: REQUESTED_DIR,
-            fileattr: REQUESTED_FILE,
-            forkattr: 0,
-        }
+/// The attributes that `bulk` knows how to read.
+fn requested_attrs() -> libc::attrlist {
+    libc::attrlist {
+        bitmapcount: ATTR_BIT_MAP_COUNT,
+        reserved: 0,
+        commonattr: REQUESTED_COMMON,
+        volattr: 0,
+        dirattr: REQUESTED_DIR,
+        fileattr: REQUESTED_FILE,
+        forkattr: 0,
     }
 }
 
@@ -72,7 +56,7 @@ fn open_dir(path: &Path) -> Result<OwnedFd, i32> {
 }
 
 /// Calls `getattrlistbulk` once and returns how many entries it wrote to `buf`.
-fn bulk_call(dir: &OwnedFd, attrs: &mut AttrList, buf: &mut [u8]) -> Result<u32, i32> {
+fn bulk_call(dir: &OwnedFd, attrs: &mut libc::attrlist, buf: &mut [u8]) -> Result<u32, i32> {
     // SAFETY: `attrs` and `buf` are valid for the call, and `buf.len()` is the
     // size of the buffer that the kernel may write to.
     let count = unsafe {
@@ -106,7 +90,7 @@ pub(crate) fn read_dir_with(path: &Path, buf: &mut [u8], mut on_call: impl FnMut
             };
         }
     };
-    let mut attrs = AttrList::requested();
+    let mut attrs = requested_attrs();
     bulk::collect(buf, |buf| {
         on_call();
         bulk_call(&dir, &mut attrs, buf)
